@@ -933,13 +933,25 @@ function parseLrc(src){
 }
 function parseSrt(src){
  const out=[],ls=src.split('\n');
+ function rangeAt(i){
+  const pair=(ls[i]||'').split(/--+>|→/);
+  if(pair.length!==2)return null;
+  const a=pair[0].trim(),b=pair[1].trim().split(/\s/)[0];
+  const start=time(a),end=time(b);
+  if(start==null||end==null)return null;
+  // 纯数字秒只在段首或序号之后识别，保留正文中的「1 → 2」。
+  if(!/[:：]/.test(a+b)&&i>0&&ls[i-1].trim()){
+   if(!/^\d+$/.test(ls[i-1].trim())||(i>1&&ls[i-2].trim()))return null;
+  }
+  return {start,end,text:''};
+ }
  let cur;
  for(let i=0;i<ls.length;i++){
   const l=ls[i].trim();
-  if(!l || (/^\d+$/.test(l)&&/--+>|→/.test(ls[i+1]||'')))continue;
-  if(/--+>|→/.test(l)){
-   const [a,b]=l.split(/\s*(?:--+>|→)\s*/);
-   cur={start:time(a),end:time(b.trim().split(/\s/)[0]),text:''};out.push(cur);
+  if(!l || (/^\d+$/.test(l)&&(!cur||cur.text)&&rangeAt(i+1)))continue;
+  const range=rangeAt(i);
+  if(range){
+   cur=range;out.push(cur);
   }else if(cur)cur.text+=(cur.text?'\n':'')+l.replace(/<\/?(?:i|b|u|font)(?:\s[^>]*)?>/gi,'').replace(/\{\\[^}]+\}/g,'');
  }
  return out;
